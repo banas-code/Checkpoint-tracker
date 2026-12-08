@@ -1,0 +1,8 @@
+{
+  "appId": "fr.checkpoints.app",
+  "appName": "Checkpoints",
+  "webDir": "www",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
+}
