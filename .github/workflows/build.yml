@@ -29,6 +29,8 @@ jobs:
       - name: Régler le projet (écran allumé, cible SDK 34)
         run: |
           sed -i 's/targetSdkVersion = 35/targetSdkVersion = 34/' android/variables.gradle || true
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -q ACCESS_FINE_LOCATION android/app/src/main/AndroidManifest.xml
           cat > android/app/src/main/java/fr/checkpoints/app/MainActivity.java <<'JAVA'
           package fr.checkpoints.app;
 
