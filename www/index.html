@@ -91,7 +91,7 @@ details summary{cursor:pointer;font-weight:600}
 (function(){
   var KEY="checkpoints-v1";
   var S={points:[],run:null,voice:false,routes:[]}; // run:{start,passes:[ms|null],idx,done}
-  var watchId=null,tick=null,wake=null,lastPos=null;
+  var watchId=null,starting=false,tick=null,wake=null,lastPos=null;
 
   function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);S.points=o.points||[];S.run=o.run||null;S.voice=!!o.voice;S.routes=o.routes||[]}}catch(e){}}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -207,17 +207,53 @@ details summary{cursor:pointer;font-weight:600}
     $("gps").textContent="GPS ±"+acc+" m · prochain point à "+Math.round(d)+" m";
     if(d<=Math.max(p.r,Math.min(acc,60)*0.5)&&d<=p.r+acc*0.5)passPoint(run.idx);
   }
-  function onErr(e){$("gps").textContent="GPS indisponible : "+(e.code===1?"autorisation refusée":e.message)}
+  function onErr(e){
+    var msg=(e&&e.code===1)?"autorisation refusée (Réglages Android → Applications → Checkpoints → Autorisations → Position)":((e&&e.message)||"erreur inconnue");
+    $("gps").textContent="GPS indisponible : "+msg;
+  }
+
+  var NG=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Geolocation;
+  var isNative=!!NG&&!!Capacitor.isNativePlatform&&Capacitor.isNativePlatform();
+  var GOPT={enableHighAccuracy:true,maximumAge:0,timeout:20000};
+  function askPerm(){
+    return NG.requestPermissions().then(function(p){
+      if(p.location==="denied"&&p.coarseLocation==="denied")throw {code:1,message:"refusée"};
+    });
+  }
+  function geoWatch(ok,ko){
+    if(!isNative){
+      if(!navigator.geolocation){ko({message:"géolocalisation non supportée"});return Promise.resolve(null)}
+      return Promise.resolve(navigator.geolocation.watchPosition(ok,ko,GOPT));
+    }
+    return askPerm().then(function(){
+      return NG.watchPosition(GOPT,function(pos,err){if(err){ko(err);return}if(pos)ok(pos)});
+    }).catch(function(e){ko(e);return null});
+  }
+  function geoClear(id){
+    if(id==null)return;
+    try{if(isNative)NG.clearWatch({id:id});else navigator.geolocation.clearWatch(id)}catch(e){}
+  }
+  function geoOnce(ok,ko){
+    if(!isNative){
+      if(!navigator.geolocation){ko({message:"géolocalisation non supportée"});return}
+      navigator.geolocation.getCurrentPosition(ok,ko,GOPT);return;
+    }
+    askPerm().then(function(){return NG.getCurrentPosition(GOPT)}).then(ok).catch(ko);
+  }
 
   function startWatch(){
-    if(!navigator.geolocation){$("gps").textContent="Géolocalisation non supportée";return}
-    if(watchId!=null)return;
-    watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+    if(watchId!=null||starting)return;
+    starting=true;
+    geoWatch(onPos,onErr).then(function(id){
+      starting=false;
+      if(!S.run||S.run.done){geoClear(id);return}
+      watchId=id;
+    });
     if(navigator.wakeLock){navigator.wakeLock.request("screen").then(function(w){wake=w}).catch(function(){})}
     if(!tick)tick=setInterval(updateClock,250);
   }
   function stopWatch(){
-    if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null}
+    if(watchId!=null){geoClear(watchId);watchId=null}
     if(wake){try{wake.release()}catch(e){}wake=null}
     if(tick){clearInterval(tick);tick=null}
   }
@@ -260,12 +296,11 @@ details summary{cursor:pointer;font-weight:600}
   };
   $("addHere").onclick=function(){
     if(S.run&&!S.run.done)return;
-    if(!navigator.geolocation){$("status").textContent="Géolocalisation non supportée";return}
     $("status").textContent="Recherche de votre position…";
-    navigator.geolocation.getCurrentPosition(function(p){
+    geoOnce(function(p){
       addPoint(p.coords.latitude,p.coords.longitude);
       $("status").textContent="Point ajouté à votre position.";
-    },onErr,{enableHighAccuracy:true,timeout:20000});
+    },function(e){$("status").textContent="";onErr(e)});
   };
 
   function sigOf(a){return a.map(function(p){return p.lat+","+p.lon+","+p.r}).join("|")}
