@@ -3,361 +3,693 @@
 <head>
 <meta charset="utf-8">
 <title>Checkpoints</title>
-<meta name="claude:search" content="Chronomètre GPS à checkpoints pour mobile. On définit une liste de points sur un itinéraire, on lance la course, et l’appli affiche le temps total et le temps intermédiaire à chaque passage. Utile pour trail, randonnée, vélo ou course à pied.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="lib/leaflet.css">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--ac:#0b6bcb;--ok:#13873f;--bd:#dfe3ea;--danger:#c4301c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1318;--card:#1a2029;--tx:#eef1f5;--mut:#9aa4b2;--ac:#4aa3ff;--ok:#4cc77a;--bd:#2c3542;--danger:#ff7a66}}
-:root[data-theme="dark"]{--bg:#0f1318;--card:#1a2029;--tx:#eef1f5;--mut:#9aa4b2;--ac:#4aa3ff;--ok:#4cc77a;--bd:#2c3542;--danger:#ff7a66}
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--ac:#0b6bcb;--ok:#13873f;--bd:#dfe3ea;--danger:#c4301c;--warn:#b7791f;--soft:#eef1f5}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#1a2029;--tx:#eef1f5;--mut:#9aa4b2;--ac:#4aa3ff;--ok:#4cc77a;--bd:#2c3542;--danger:#ff7a66;--warn:#e0a84a;--soft:#222a35}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:560px;margin-inline:auto;padding:12px}
-h1{font-size:20px;margin:4px 0 12px}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:620px;margin-inline:auto;padding:0 12px 28px;padding-top:env(safe-area-inset-top,0px)}
+.tabs{display:flex;position:sticky;top:0;z-index:1100;background:var(--bg);border-bottom:1px solid var(--bd);margin:0 -12px 12px}
+.tabs button{flex:1;background:transparent;color:var(--mut);border:0;border-bottom:3px solid transparent;border-radius:0;padding:13px 0;font-weight:500}
+.tabs button.on{color:var(--tx);border-bottom-color:var(--ac);font-weight:700}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
-.big{font-size:52px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:1px}
+.gap{display:grid;gap:10px}
+.big{font-size:52px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;line-height:1.15}
 .mut{color:var(--mut);font-size:14px}
 .center{text-align:center}
 button{font:inherit;border:0;border-radius:10px;padding:12px 14px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer}
 button.sec{background:transparent;color:var(--ac);border:1px solid var(--bd)}
-button.stop{background:var(--danger)}
-button.small{padding:6px 10px;font-size:14px}
-button:disabled{opacity:.5}
-.row{display:flex;gap:8px;align-items:center}
-.row>*{flex:1}
-input{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
-.cp{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--bd)}
-.cp:first-child{border-top:0}
-.cp .n{width:28px;height:28px;border-radius:50%;background:var(--bd);display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
-.cp.done .n{background:var(--ok);color:#fff}
-.cp.next .n{background:var(--ac);color:#fff}
-.cp .info{flex:1;min-width:0}
-.cp .t{font-variant-numeric:tabular-nums;font-weight:700;text-align:right}
-.cp .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gap{display:grid;gap:8px}
-.h{padding:8px 0;border-top:1px solid var(--bd);display:flex;gap:8px;align-items:flex-start}
-.h .info{flex:1;min-width:0;font-size:14px}
-details summary{cursor:pointer;font-weight:600}
+button.danger{background:var(--danger)}
+button.small{padding:7px 11px;font-size:14px}
+button.ib{width:34px;height:34px;padding:0;font-size:16px}
+button:disabled{opacity:.4}
+input,select,textarea{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+.row2{display:flex;gap:8px;align-items:center;margin-top:10px}
+.row2>*{flex:1}
+.row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--bd)}
+.row:first-child{border-top:0}
+.row .info{flex:1;min-width:0}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map{height:260px;border-radius:10px;overflow:hidden;border:1px solid var(--bd);background:var(--soft);z-index:0}
+.pin{width:26px;height:26px;border-radius:50%;color:#fff;font:700 13px/22px system-ui,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.pin.base{background:#185FA5}.pin.p0{background:#5F5E5A}.pin.done{background:#3B6D11}.pin.next{background:#993C1D;transform:scale(1.2)}
+.pin.pend{background:#fff;color:#D85A30;border-color:#D85A30;border-style:dashed;font-size:16px}
+.me{width:18px;height:18px;border-radius:50%;background:#185FA5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(55,138,221,.3)}
+.sp{display:grid;grid-template-columns:28px 1fr 82px 72px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--bd);font-size:15px}
+.sp.hd{border-top:0;font-size:12px;color:var(--mut)}
+.sp .r{text-align:right;font-variant-numeric:tabular-nums}
+.sp .n{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
+.n.p0{background:#5F5E5A}.n.done{background:#3B6D11}.n.next{background:#993C1D}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.stat{background:var(--soft);border-radius:10px;padding:9px 11px}
+.stat b{display:block;font-size:19px}
+.stat span{font-size:12px;color:var(--mut)}
+.overlay{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:620px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:18px}
+.he{border-top:1px solid var(--bd);padding:10px 0}
+.he:first-child{border-top:0}
+.he .top{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.good{color:var(--ok)}
 </style>
 </head>
 <body>
-<h1>⏱ Checkpoints</h1>
 
-<div class="card">
-  <div class="big" id="clock">0:00:00</div>
-  <div class="center mut" id="mv"></div>
-  <div class="center mut" id="status">Prêt. Ajoutez des points puis appuyez sur Démarrer.</div>
-  <div class="center mut" id="gps"></div>
-  <div class="row" style="margin-top:12px">
-    <button id="startBtn">Démarrer</button>
-    <button id="stopBtn" class="stop" style="display:none">Arrêter</button>
+<div class="tabs" id="tabs">
+  <button data-tab="course">Course</button>
+  <button data-tab="itin">Itinéraire</button>
+  <button data-tab="hist">Historique</button>
+</div>
+
+<section id="tab-course">
+  <div class="card">
+    <div class="mut center" id="routeLbl"></div>
+    <div class="big" id="clock">0:00:00</div>
+    <div class="center mut" id="sub1"></div>
+    <div class="center mut" id="sub2"></div>
+    <div class="center mut" id="gps"></div>
+    <div class="center" id="status" style="margin-top:6px;min-height:22px;font-weight:600"></div>
   </div>
-</div>
+  <div class="card">
+    <div id="mapR" class="map" style="height:250px"></div>
+    <div class="row2"><button class="sec small" id="fitR">Tout voir</button><button class="sec small" id="followBtn">Suivre ma position : oui</button></div>
+  </div>
+  <div class="card"><div id="splits"></div></div>
+  <div class="card gap" id="actions"></div>
+  <div class="card"><label class="row2" style="margin:0"><input type="checkbox" id="voice" style="flex:0 0 auto;width:auto"><span>Annoncer les temps à voix haute</span></label></div>
+</section>
 
-<div class="card">
-  <div id="list"></div>
-  <div class="mut" id="empty">Aucun point. Ajoutez-en un ci-dessous.</div>
-</div>
-
-<div class="card gap">
-  <details open>
-    <summary>Ajouter un point</summary>
+<section id="tab-itin" hidden>
+  <div class="card">
+    <div class="mut" id="mapHint">Touchez la carte pour placer un point.</div>
+    <div id="mapE" class="map" style="height:300px;margin-top:8px"></div>
+    <div class="row2"><button class="sec small" id="fitE">Tout voir</button><button class="sec small" id="hereE">Ma position</button></div>
+    <div id="pendBox" class="gap" style="margin-top:10px" hidden>
+      <div class="row2" style="margin-top:0"><input id="pname" placeholder="Nom du point" autocomplete="off"><input id="pradius" type="number" min="5" max="500" style="max-width:84px" aria-label="Rayon en mètres"><span class="mut" style="flex:0">m</span></div>
+      <div class="row2" style="margin-top:0"><button class="sec" id="pcancel">Annuler</button><button id="padd">Ajouter ici</button></div>
+    </div>
+  </div>
+  <div class="card"><div id="plist"></div><div class="mut" id="pempty">Aucun point pour l’instant.</div></div>
+  <div class="card gap">
+    <strong>Parcours enregistrés</strong>
+    <div id="routes"></div>
+    <div class="mut" id="noroutes">Aucun parcours enregistré.</div>
+    <div class="row2" style="margin-top:0"><input id="rname2" placeholder="Nom du parcours" autocomplete="off"><button id="saveRoute" style="flex:0 0 auto">Enregistrer</button></div>
+    <div class="mut">Enregistre la liste de points actuelle pour la recharger plus tard. L’historique est rattaché à un parcours enregistré.</div>
+  </div>
+  <details class="card">
+    <summary style="font-weight:600;cursor:pointer">Ajouter un point par coordonnées</summary>
     <div class="gap" style="margin-top:10px">
-      <input id="name" placeholder="Nom (ex. Sommet, Col, Ravito)">
-      <input id="coords" placeholder="Coordonnées : 44.5612, 6.0821" inputmode="text">
-      <div class="row"><input id="radius" type="number" value="30" min="5" max="500"><span class="mut" style="flex:0 0 auto">rayon (m)</span></div>
-      <div class="row">
-        <button id="addHere" class="sec">📍 Ma position</button>
-        <button id="addBtn">Ajouter</button>
-      </div>
-      <div class="mut">Astuce : dans Google Maps, appuyez longuement sur un lieu puis copiez les coordonnées affichées et collez-les ici.</div>
+      <input id="coords" placeholder="44.5612, 6.0821" autocomplete="off">
+      <button id="addCoords" class="sec">Placer sur la carte</button>
     </div>
   </details>
-</div>
+</section>
 
-<div class="card gap">
-  <strong>Parcours enregistrés</strong>
-  <div id="routes"></div>
-  <div class="mut" id="noroutes">Aucun parcours enregistré.</div>
-  <div class="row"><input id="routeName" placeholder="Nom du parcours (ex. Boucle du lac)"><button id="saveRoute" style="flex:0 0 auto">Enregistrer</button></div>
-  <div class="mut">Enregistre la liste de points actuelle pour la recharger plus tard.</div>
-</div>
+<section id="tab-hist" hidden>
+  <div class="card gap">
+    <select id="histSel" aria-label="Parcours"></select>
+    <div class="mut" id="histSum"></div>
+    <div id="histList"></div>
+  </div>
+  <div class="card gap">
+    <strong>Sauvegarde des parcours et de l’historique</strong>
+    <textarea id="dataBox" rows="3" placeholder="Les données copiées apparaissent ici. Pour importer, collez-les ici puis appuyez sur Importer."></textarea>
+    <div class="row2" style="margin-top:0"><button class="sec" id="expBtn">Copier mes données</button><button class="sec" id="impBtn">Importer</button></div>
+    <div class="mut" id="dataMsg"></div>
+  </div>
+</section>
 
-<div class="card gap">
-  <label class="row"><input type="checkbox" id="voice" style="flex:0 0 auto;width:auto"> <span>Annoncer le temps à voix haute</span></label>
-  <div class="row"><button id="clear" class="sec small">Vider la liste</button><button id="reset" class="sec small">Remettre à zéro la course</button></div>
-  <div class="mut">Gardez l’écran allumé et l’onglet au premier plan : le GPS d’un navigateur s’arrête sinon.</div>
-</div>
+<div class="center mut" style="padding:6px" id="ver"></div>
 
+<div class="overlay" id="recap" hidden><div class="sheet" id="recapBody"></div></div>
+
+<script src="lib/leaflet.js"></script>
 <script>
 (function(){
-  var KEY="checkpoints-v1";
-  var S={points:[],run:null,voice:false,routes:[]}; // run:{start,passes:[ms|null],idx,done}
-  var watchId=null,starting=false,tick=null,wake=null,lastPos=null;
+"use strict";
+var KEY="checkpoints-v1",VERSION="1.4";
+var TILE="https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+var ATTR="© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a>";
+var S={points:[],routes:[],run:null,voice:false,tab:"course",histRoute:"",radius:40};
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]})}
 
-  function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);S.points=o.points||[];S.run=o.run||null;S.voice=!!o.voice;S.routes=o.routes||[]}}catch(e){}}
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-  var $=function(id){return document.getElementById(id)};
+/*CORE-START*/
+var RAD=Math.PI/180,RE=6371000;
+function haversine(a,b,c,d){
+  var dl=(c-a)*RAD,dn=(d-b)*RAD;
+  var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a*RAD)*Math.cos(c*RAD)*Math.sin(dn/2)*Math.sin(dn/2);
+  return 2*RE*Math.asin(Math.min(1,Math.sqrt(x)));
+}
+function toXY(lat,lon,lat0,lon0){return [(lon-lon0)*RAD*RE*Math.cos(lat0*RAD),(lat-lat0)*RAD*RE]}
+// rayon de détection : rayon du point + marge de précision GPS + marge de vitesse
+function effRadius(p,acc,speed){return p.r+Math.min(acc||0,25)*0.5+Math.min(Math.max(speed||0,0),40)*0.5}
+// point le plus proche du point p sur le segment prev -> cur
+function segClosest(prev,cur,p){
+  var a=toXY(prev.lat,prev.lon,p.lat,p.lon),b=toXY(cur.lat,cur.lon,p.lat,p.lon);
+  var dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy,t=0;
+  if(L2>0){t=-(a[0]*dx+a[1]*dy)/L2;t=Math.max(0,Math.min(1,t))}
+  var cx=a[0]+t*dx,cy=a[1]+t*dy;
+  return {dmin:Math.sqrt(cx*cx+cy*cy),tc:t,len:Math.sqrt(L2)};
+}
+// Le prochain point p est-il franchi ? Retourne l'heure de passage (ms) ou null.
+// fix = {t,lat,lon,acc,speed}  ;  run = {idx,cand}
+function checkPass(run,p,prev,cur){
+  var eff=effRadius(p,cur.acc,cur.speed);
+  var dCur=haversine(cur.lat,cur.lon,p.lat,p.lon);
+  var inside=dCur<=eff;
+  if(inside){
+    if(!run.cand)run.cand={first:cur.t,t:cur.t,d:dCur};
+    else if(dCur<run.cand.d){run.cand.t=cur.t;run.cand.d=dCur}
+  }
+  // 1) la trajectoire entre deux relevés passe dans le cercle (même si aucun relevé n'est dedans)
+  if(prev&&cur.t>prev.t&&cur.t-prev.t<=15000){
+    var s=segClosest(prev,cur,p),dt=(cur.t-prev.t)/1000;
+    var moving=(cur.speed!=null)?cur.speed>=0.8:(s.len/dt)>=1.5;
+    if(moving&&s.len>=0.5&&s.dmin<=eff&&s.tc<0.999)return prev.t+s.tc*(cur.t-prev.t);
+  }
+  // 2) on est sorti du cercle après y être entré
+  if(!inside&&run.cand){
+    if(prev&&cur.t-run.cand.t>10000)return prev.t;
+    return run.cand.t;
+  }
+  // 3) arrêt dans le cercle (arrivée à l'arrêt) : jamais pour le premier point
+  if(inside&&run.idx>0&&run.cand&&cur.t-run.cand.first>=3000&&(cur.speed==null||cur.speed<1))return run.cand.t;
+  return null;
+}
+/*CORE-END*/
 
-  function fmt(ms){
-    var s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;
-    return h+":"+String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");
-  }
-  function dist(a,b,c,d){
-    var R=6371000,t=Math.PI/180,dl=(c-a)*t,dn=(d-b)*t;
-    var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(a*t)*Math.cos(c*t)*Math.sin(dn/2)*Math.sin(dn/2);
-    return 2*R*Math.asin(Math.sqrt(x));
-  }
-  function parseCoords(s){
-    var m=String(s).match(/(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)/);
-    if(!m)return null;
-    var la=parseFloat(m[1].replace(",",".")),lo=parseFloat(m[2].replace(",","."));
-    if(isNaN(la)||isNaN(lo)||Math.abs(la)>90||Math.abs(lo)>180)return null;
-    return [la,lo];
-  }
+function pad2(n){return String(n).padStart(2,"0")}
+function fmt(ms){var s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h+":"+pad2(m)+":"+pad2(s%60)}
+function dec1(x){return x.toFixed(1).replace(".",",")}
+function kmh(mps){return (isFinite(mps)&&mps>=0)?dec1(mps*3.6)+" km/h":"—"}
+function km(m){return dec1(m/1000)+" km"}
+function distTxt(m){return m>=1000?dec1(m/1000)+" km":Math.round(m)+" m"}
+function fmtDate(ms){try{return new Date(ms).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})}catch(e){return ""}}
+function sigOf(a){return a.map(function(p){return p.lat.toFixed(6)+","+p.lon.toFixed(6)}).join("|")}
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function mkBtn(txt,cls,fn){var b=document.createElement("button");b.textContent=txt;if(cls)b.className=cls;if(fn)b.onclick=fn;return b}
+function twoStep(btn,label,fn){
+  var armed=false,orig=btn.textContent;
+  btn.onclick=function(){
+    if(!armed){armed=true;btn.textContent=label;setTimeout(function(){armed=false;btn.textContent=orig},4000)}
+    else fn();
+  };
+}
 
-  function render(){
-    var run=S.run,L=$("list");
-    L.innerHTML="";
-    $("empty").style.display=S.points.length?"none":"block";
-    S.points.forEach(function(p,i){
-      var d=document.createElement("div");
-      var passed=run&&run.passes[i]!=null;
-      var isNext=run&&!run.done&&run.idx===i;
-      d.className="cp"+(passed?" done":"")+(isNext?" next":"");
-      var split="";
-      if(passed){
-        var prev=i>0?run.passes[i-1]:0;
-        split="<div class='mut'>+"+fmt(run.passes[i]-(prev||0))+"</div>";
-      }
-      d.innerHTML="<div class='n'>"+(i+1)+"</div><div class='info'><div class='name'></div><div class='mut'>"+p.r+" m</div></div>"
-        +"<div><div class='t'>"+(passed?fmt(run.passes[i]):"—")+"</div>"+split+"</div>";
-      d.querySelector(".name").textContent=p.name;
-      var box=document.createElement("div");
-      box.style.cssText="display:flex;flex-direction:column;gap:4px";
-      if(run&&!run.done&&!passed){
-        var v=document.createElement("button");v.className="sec small";v.textContent="Valider";
-        v.onclick=function(){passPoint(i)};box.appendChild(v);
-      }
-      if(!run){
-        var x=document.createElement("button");x.className="sec small";x.textContent="✕";
-        x.onclick=function(){S.points.splice(i,1);save();render()};box.appendChild(x);
-      }
-      d.appendChild(box);
-      L.appendChild(d);
-    });
-    $("startBtn").style.display=run&&!run.done?"none":"block";
-    $("stopBtn").style.display=run&&!run.done?"block":"none";
-    $("voice").checked=S.voice;
-    renderRoutes();
-    updateClock();
-  }
+function load(){
+  try{
+    var r=localStorage.getItem(KEY);if(!r)return;var o=JSON.parse(r);
+    S.points=o.points||[];S.routes=o.routes||[];S.voice=!!o.voice;
+    S.run=(o.run&&o.run.status)?o.run:null;
+    S.tab=o.tab||"course";S.histRoute=o.histRoute||"";S.radius=o.radius||40;
+  }catch(e){}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function runStatus(){return S.run?S.run.status:"idle"}
+function isLocked(){var s=runStatus();return s==="armed"||s==="running"}
+function routeByName(n){for(var i=0;i<S.routes.length;i++)if(S.routes[i].name===n)return S.routes[i];return null}
+function routeNameForPoints(){var sg=sigOf(S.points);for(var i=0;i<S.routes.length;i++)if(sigOf(S.routes[i].points)===sg)return S.routes[i].name;return ""}
 
-  function updateClock(){
-    var run=S.run;
-    if(!run){$("clock").textContent="0:00:00";$("mv").textContent="";return}
-    var end=run.done?run.end:Date.now();
-    var tot=end-run.start,mv=Math.min(run.moveMs||0,tot);
-    $("clock").textContent=fmt(tot);
-    $("mv").textContent="En déplacement "+fmt(mv)+" · Arrêts "+fmt(tot-mv);
-    if(run.done)$("status").textContent=run.arrived?("Arrivé : temps arrêté à "+fmt(tot)+(run.rec?" · ajouté à l’historique de « "+run.rec+" »":" · parcours non enregistré, pas d’historique")):("Course arrêtée à "+fmt(tot));
-  }
+/* ---------- GPS ---------- */
+var NG=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Geolocation;
+var isNative=!!NG&&!!window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform();
+var GN={enableHighAccuracy:true,timeout:1000,maximumAge:0,minimumUpdateInterval:1000}; // Android : timeout = intervalle des relevés
+var GW={enableHighAccuracy:true,timeout:20000,maximumAge:0};
+var GONE={enableHighAccuracy:true,timeout:15000,maximumAge:0};
+var watchId=null,starting=false,tick=null,wake=null,lastFix=null;
 
-  function speak(txt){
-    if(!S.voice||!window.speechSynthesis)return;
-    try{var u=new SpeechSynthesisUtterance(txt);u.lang="fr-FR";speechSynthesis.speak(u)}catch(e){}
-  }
-
-  function passPoint(i){
-    var run=S.run;if(!run||run.done||run.passes[i]!=null)return;
-    var t=Date.now()-run.start;
-    run.passes[i]=t;
-    while(run.idx<S.points.length&&run.passes[run.idx]!=null)run.idx++;
-    if(navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}
-    var p=S.points[i];
-    $("status").textContent=p.name+" : "+fmt(t);
-    speak(p.name+", "+Math.floor(t/3600000)+" heure "+Math.floor(t%3600000/60000)+" minutes "+Math.floor(t%60000/1000)+" secondes");
-    if(run.idx>=S.points.length){
-      run.done=true;run.arrived=true;run.end=Date.now();stopWatch();
-      var sg=sigOf(S.points),tt=run.end-run.start;
-      for(var k=0;k<S.routes.length;k++){
-        var rr=S.routes[k];
-        if(sigOf(rr.points)===sg){(rr.history=rr.history||[]).push({date:run.start,total:tt,moving:Math.min(run.moveMs||0,tt),passes:run.passes.slice()});run.rec=rr.name;break}
-      }
-    }
-    save();render();
-  }
-
-  function onPos(pos){
-    lastPos=pos.coords;
-    var run=S.run;
-    var acc=Math.round(pos.coords.accuracy);
-    if(run&&!run.done){
-      var now=Date.now(),la=pos.coords.latitude,lo=pos.coords.longitude;
-      if(run.last){
-        var dt=now-run.last.t,dd=dist(run.last.lat,run.last.lon,la,lo);
-        var sp=(pos.coords.speed!=null&&!isNaN(pos.coords.speed))?pos.coords.speed:(dt>0?dd/dt*1000:0);
-        if(dt>0&&dt<=30000&&sp>=0.7&&dd>=3)run.moveMs=(run.moveMs||0)+dt;
-      }
-      run.last={t:now,lat:la,lon:lo};
-      save();
-    }
-    if(!run||run.done){$("gps").textContent="GPS ±"+acc+" m";return}
-    var p=S.points[run.idx];
-    if(!p)return;
-    var d=dist(pos.coords.latitude,pos.coords.longitude,p.lat,p.lon);
-    $("gps").textContent="GPS ±"+acc+" m · prochain point à "+Math.round(d)+" m";
-    if(d<=Math.max(p.r,Math.min(acc,60)*0.5)&&d<=p.r+acc*0.5)passPoint(run.idx);
-  }
-  function onErr(e){
-    var msg=(e&&e.code===1)?"autorisation refusée (Réglages Android → Applications → Checkpoints → Autorisations → Position)":((e&&e.message)||"erreur inconnue");
-    $("gps").textContent="GPS indisponible : "+msg;
-  }
-
-  var NG=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Geolocation;
-  var isNative=!!NG&&!!Capacitor.isNativePlatform&&Capacitor.isNativePlatform();
-  var GOPT={enableHighAccuracy:true,maximumAge:0,timeout:20000};
-  function askPerm(){
-    return NG.requestPermissions().then(function(p){
-      if(p.location==="denied"&&p.coarseLocation==="denied")throw {code:1,message:"refusée"};
-    });
-  }
-  function geoWatch(ok,ko){
-    if(!isNative){
-      if(!navigator.geolocation){ko({message:"géolocalisation non supportée"});return Promise.resolve(null)}
-      return Promise.resolve(navigator.geolocation.watchPosition(ok,ko,GOPT));
-    }
-    return askPerm().then(function(){
-      return NG.watchPosition(GOPT,function(pos,err){if(err){ko(err);return}if(pos)ok(pos)});
-    }).catch(function(e){ko(e);return null});
-  }
-  function geoClear(id){
-    if(id==null)return;
-    try{if(isNative)NG.clearWatch({id:id});else navigator.geolocation.clearWatch(id)}catch(e){}
-  }
-  function geoOnce(ok,ko){
-    if(!isNative){
-      if(!navigator.geolocation){ko({message:"géolocalisation non supportée"});return}
-      navigator.geolocation.getCurrentPosition(ok,ko,GOPT);return;
-    }
-    askPerm().then(function(){return NG.getCurrentPosition(GOPT)}).then(ok).catch(ko);
-  }
-
-  function startWatch(){
-    if(watchId!=null||starting)return;
-    starting=true;
-    geoWatch(onPos,onErr).then(function(id){
-      starting=false;
-      if(!S.run||S.run.done){geoClear(id);return}
-      watchId=id;
-    });
-    if(navigator.wakeLock){navigator.wakeLock.request("screen").then(function(w){wake=w}).catch(function(){})}
-    if(!tick)tick=setInterval(updateClock,250);
-  }
-  function stopWatch(){
-    if(watchId!=null){geoClear(watchId);watchId=null}
-    if(wake){try{wake.release()}catch(e){}wake=null}
-    if(tick){clearInterval(tick);tick=null}
-  }
-  document.addEventListener("visibilitychange",function(){
-    if(!document.hidden&&S.run&&!S.run.done&&navigator.wakeLock){navigator.wakeLock.request("screen").then(function(w){wake=w}).catch(function(){})}
+function onErr(e){
+  var msg=(e&&e.code===1)?"autorisation refusée (Réglages Android → Applications → Checkpoints → Autorisations → Position)":((e&&e.message)||"erreur inconnue");
+  $("gps").textContent="GPS indisponible : "+msg;
+}
+function askPerm(){
+  return NG.requestPermissions().then(function(p){
+    if(p.location==="denied"&&p.coarseLocation==="denied")throw {code:1,message:"refusée"};
   });
-
-  $("startBtn").onclick=function(){
-    if(!S.points.length){$("status").textContent="Ajoutez au moins un point.";return}
-    S.run={start:Date.now(),passes:S.points.map(function(){return null}),idx:0,done:false,moveMs:0,last:null};
-    $("status").textContent="Course en cours… recherche du GPS";
-    save();startWatch();render();
-    speak("C’est parti");
-  };
-  $("stopBtn").onclick=function(){
-    if(!S.run)return;
-    S.run.done=true;S.run.end=Date.now();stopWatch();save();render();
-  };
-  $("reset").onclick=function(){
-    stopWatch();S.run=null;save();$("status").textContent="Prêt.";$("gps").textContent="";render();
-  };
-  $("clear").onclick=function(){
-    if(S.run&&!S.run.done)return;
-    S.points=[];S.run=null;save();render();
-  };
-  $("voice").onchange=function(){S.voice=this.checked;save()};
-
-  function addPoint(lat,lon){
-    var r=parseInt($("radius").value,10)||30;
-    var name=$("name").value.trim()||("Point "+(S.points.length+1));
-    S.points.push({name:name,lat:lat,lon:lon,r:r});
-    $("name").value="";$("coords").value="";
-    save();render();
+}
+function geoWatch(ok,ko){
+  if(!isNative){
+    if(!navigator.geolocation){ko({message:"géolocalisation non supportée"});return Promise.resolve(null)}
+    return Promise.resolve(navigator.geolocation.watchPosition(ok,ko,GW));
   }
-  $("addBtn").onclick=function(){
-    if(S.run&&!S.run.done)return;
-    var c=parseCoords($("coords").value);
-    if(!c){$("status").textContent="Coordonnées invalides. Format : 44.5612, 6.0821";return}
-    addPoint(c[0],c[1]);
-  };
-  $("addHere").onclick=function(){
-    if(S.run&&!S.run.done)return;
-    $("status").textContent="Recherche de votre position…";
-    geoOnce(function(p){
-      addPoint(p.coords.latitude,p.coords.longitude);
-      $("status").textContent="Point ajouté à votre position.";
-    },function(e){$("status").textContent="";onErr(e)});
-  };
+  return askPerm().then(function(){
+    return NG.watchPosition(GN,function(pos,err){if(err){ko(err);return}if(pos)ok(pos)});
+  }).catch(function(e){ko(e);return null});
+}
+function geoClear(id){
+  if(id==null)return;
+  try{if(isNative)NG.clearWatch({id:id});else navigator.geolocation.clearWatch(id)}catch(e){}
+}
+function geoOnce(ok,ko){
+  if(!isNative){
+    if(!navigator.geolocation){ko({message:"géolocalisation non supportée"});return}
+    navigator.geolocation.getCurrentPosition(ok,ko,GONE);return;
+  }
+  askPerm().then(function(){return NG.getCurrentPosition(GONE)}).then(ok).catch(ko);
+}
+function startWatch(){
+  if(watchId!=null||starting)return;
+  starting=true;
+  geoWatch(onPos,onErr).then(function(id){
+    starting=false;
+    if(!isLocked()){geoClear(id);return}
+    watchId=id;
+  });
+  if(navigator.wakeLock){navigator.wakeLock.request("screen").then(function(w){wake=w}).catch(function(){})}
+}
+function stopWatch(){
+  if(watchId!=null){geoClear(watchId);watchId=null}
+  if(wake){try{wake.release()}catch(e){}wake=null}
+}
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden&&isLocked()&&navigator.wakeLock){navigator.wakeLock.request("screen").then(function(w){wake=w}).catch(function(){})}
+});
 
-  function sigOf(a){return a.map(function(p){return p.lat+","+p.lon+","+p.r}).join("|")}
-  function renderRoutes(){
-    var R=$("routes");R.innerHTML="";
-    $("noroutes").style.display=S.routes.length?"none":"block";
-    var busy=S.run&&!S.run.done;
-    S.routes.forEach(function(r,i){
-      var d=document.createElement("div");d.className="cp";
-      d.innerHTML="<div class='info'><div class='name'></div><div class='mut'>"+r.points.length+" point"+(r.points.length>1?"s":"")+"</div></div>";
-      d.querySelector(".name").textContent=r.name;
-      var b=document.createElement("button");b.className="small";b.textContent="Charger";b.disabled=!!busy;
-      b.onclick=function(){
-        S.points=JSON.parse(JSON.stringify(r.points));S.run=null;
-        $("status").textContent="Parcours « "+r.name+" » chargé.";$("gps").textContent="";
-        save();render();
-      };
-      var x=document.createElement("button");x.className="sec small";x.textContent="✕";
-      x.onclick=function(){S.routes.splice(i,1);save();render()};
-      d.appendChild(b);d.appendChild(x);R.appendChild(d);
-      var H=r.history||[];
-      if(H.length){
-        var det=document.createElement("details");
-        var best=Math.min.apply(null,H.map(function(h){return h.total}));
-        var sm=document.createElement("summary");
-        sm.className="mut";sm.textContent="Historique ("+H.length+") · meilleur "+fmt(best);
-        det.appendChild(sm);
-        for(var k=H.length-1;k>=0;k--){(function(k){
-          var h=H[k],e=document.createElement("div");e.className="h";
-          var dt=new Date(h.date).toLocaleString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
-          var sp=(h.passes||[]).map(function(p,i){return (i+1)+" : "+fmt(p)}).join(" · ");
-          e.innerHTML="<div class='info'><div><b>"+fmt(h.total)+"</b>"+(h.total===best?" 🏆":"")+" <span class='mut'>"+dt+"</span></div>"
-            +"<div class='mut'>Déplacement "+fmt(h.moving)+" · Arrêts "+fmt(h.total-h.moving)+"</div>"
-            +"<div class='mut'>"+sp+"</div></div>";
-          var del=document.createElement("button");del.className="sec small";del.textContent="✕";
-          del.onclick=function(){H.splice(k,1);save();render()};
-          e.appendChild(del);det.appendChild(e);
-        })(k)}
-        R.appendChild(det);
-      }
+function onPos(pos){
+  var c=pos.coords,t=pos.timestamp||Date.now();
+  if(Math.abs(t-Date.now())>60000)t=Date.now();
+  onFix({t:t,lat:c.latitude,lon:c.longitude,acc:c.accuracy||0,speed:(c.speed!=null&&c.speed>=0)?c.speed:null});
+}
+
+/* ---------- Course : traitement des relevés ---------- */
+function speak(txt){
+  if(!S.voice||!window.speechSynthesis)return;
+  try{var u=new SpeechSynthesisUtterance(txt);u.lang="fr-FR";speechSynthesis.speak(u)}catch(e){}
+}
+function speakTime(ms){
+  var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;
+  return (h?h+" heure ":"")+m+" minutes "+r+" secondes";
+}
+var recapOpen=false;
+
+function registerPass(run,i,tp){
+  if(i===0){run.start=tp;run.status="running";run.times=[0];run.cum=[0];run.dist=0;run.moveMs=0}
+  else{tp=Math.max(tp,run.start+run.times[i-1]);run.times[i]=tp-run.start;run.cum[i]=run.dist}
+  run.idx=i+1;run.cand=null;
+  var p=S.points[i];
+  $("status").textContent=p.name+(i>0?" : "+fmt(run.times[i]):" : départ");
+  if(navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}
+  speak(i>0?p.name+", "+speakTime(run.times[i]):"Départ");
+  if(run.idx>=S.points.length){
+    run.status="done";run.arrived=true;run.end=run.start+run.times[i];
+    stopWatch();finishRun(run);
+  }
+}
+function finishRun(run){
+  var el=run.end-run.start;
+  run.entry={date:run.start,total:el,moving:Math.min(run.moveMs||0,el),dist:run.dist,passes:run.times.slice(),cum:run.cum.slice()};
+  var sg=sigOf(S.points);
+  for(var i=0;i<S.routes.length;i++){
+    if(sigOf(S.routes[i].points)===sg){(S.routes[i].history=S.routes[i].history||[]).push(clone(run.entry));run.rec=S.routes[i].name;S.histRoute=run.rec;break}
+  }
+  recapOpen=true;
+  save();
+}
+
+function onFix(f){
+  lastFix=f;
+  updateMe(f);
+  var run=S.run;
+  var gps="GPS ±"+Math.round(f.acc)+" m"+(f.speed!=null?" · "+kmh(f.speed):"");
+  if(!run||run.status==="done"){$("gps").textContent=gps;return}
+  if(f.acc>100){$("gps").textContent=gps+" · précision trop faible, relevé ignoré";return}
+  var P=S.points,prev=run.last;
+  var dt=prev?f.t-prev.t:0,dd=prev?haversine(prev.lat,prev.lon,f.lat,f.lon):0;
+  var mv=false;
+  if(prev&&dt>0&&dt<=30000){
+    var moving=(f.speed!=null)?f.speed>=0.8:(dd/(dt/1000))>=1.5;
+    mv=moving&&dd>=2.5&&dd/(dt/1000)<100;
+  }
+  var segD=mv?dd:0,segM=mv?dt:0,used=0,passes=0,guard=0;
+  while(run.idx<P.length&&guard++<P.length){
+    var tp=checkPass(run,P[run.idx],prev,f);
+    if(tp==null)break;
+    var frac=(prev&&f.t>prev.t)?Math.max(used,Math.min(1,Math.max(0,(tp-prev.t)/(f.t-prev.t)))):1;
+    if(run.status==="running"){run.dist+=(frac-used)*segD;run.moveMs+=(frac-used)*segM}
+    used=frac;passes++;
+    registerPass(run,run.idx,tp);
+    if(run.status==="done")break;
+  }
+  if(run.status==="running"){run.dist+=(1-used)*segD;run.moveMs+=(1-used)*segM}
+  run.last=f;
+  var nx=P[run.idx];
+  if(nx&&run.status!=="done")$("gps").textContent=gps+" · "+esc0(nx.name)+" à "+distTxt(haversine(f.lat,f.lon,nx.lat,nx.lon));
+  else $("gps").textContent=gps;
+  save();
+  if(passes)renderAll();else updateLive();
+}
+function esc0(s){return String(s)}
+
+function arm(){
+  if(S.points.length<2){$("status").textContent="Il faut au moins 2 points (départ et arrivée).";return}
+  S.run={status:"armed",armedAt:Date.now(),idx:0,times:[],cum:[],dist:0,moveMs:0,last:null,start:null,end:null,cand:null};
+  zoomedR=false;recapOpen=false;
+  $("status").textContent="Suivi actif : le chrono part au passage du premier point.";
+  save();startWatch();renderAll();
+}
+function manualPass(){
+  var run=S.run;if(!run||!isLocked())return;
+  registerPass(run,run.idx,Date.now());
+  save();renderAll();
+}
+function abortRun(){stopWatch();S.run=null;recapOpen=false;$("status").textContent="Course abandonnée.";save();renderAll()}
+function resetRun(){S.run=null;recapOpen=false;$("status").textContent="";save();renderAll()}
+
+/* ---------- Cartes ---------- */
+var mapE=null,layerE=null,pending=null,pendMarker=null,fittedE=false;
+var mapR=null,layerR=null,meMarker=null,follow=true,zoomedR=false;
+function pin(txt,cls){return L.divIcon({className:"",html:"<div class=\"pin "+cls+"\">"+txt+"</div>",iconSize:[26,26],iconAnchor:[13,13]})}
+function makeMap(id){
+  var m=L.map(id,{attributionControl:false}).setView([46.6,2.4],5);
+  L.tileLayer(TILE,{maxZoom:19,attribution:ATTR}).addTo(m);
+  L.control.attribution({prefix:false}).addTo(m);
+  return m;
+}
+function initMapE(){
+  if(mapE||!window.L)return;
+  mapE=makeMap("mapE");layerE=L.layerGroup().addTo(mapE);
+  mapE.on("click",function(e){if(isLocked())return;setPending(e.latlng.lat,e.latlng.lng)});
+  renderEditMap();
+}
+function initMapR(){
+  if(mapR||!window.L)return;
+  mapR=makeMap("mapR");layerR=L.layerGroup().addTo(mapR);
+  mapR.on("dragstart",function(){if(follow){follow=false;$("followBtn").textContent="Suivre ma position : non"}});
+  renderRunMap(true);
+  if(lastFix)updateMe(lastFix);
+}
+function fitE(){
+  if(!mapE)return;
+  if(S.points.length){mapE.fitBounds(L.latLngBounds(S.points.map(function(p){return [p.lat,p.lon]})),{padding:[30,30],maxZoom:17})}
+  else if(lastFix)mapE.setView([lastFix.lat,lastFix.lon],15);
+}
+function renderEditMap(){
+  if(!mapE)return;
+  layerE.clearLayers();var ll=[];
+  S.points.forEach(function(p,i){
+    ll.push([p.lat,p.lon]);
+    L.circle([p.lat,p.lon],{radius:p.r,color:"#378ADD",weight:1,fillOpacity:.12}).addTo(layerE);
+    L.marker([p.lat,p.lon],{icon:pin(i+1,"base"),interactive:false}).addTo(layerE);
+  });
+  if(ll.length>1)L.polyline(ll,{color:"#378ADD",weight:3,dashArray:"7 5"}).addTo(layerE);
+}
+function renderRunMap(fit){
+  if(!mapR)return;
+  layerR.clearLayers();var run=S.run,ll=[];
+  S.points.forEach(function(p,i){
+    var cls="p0",col="#888780";
+    if(run){if(i<run.idx){cls="done";col="#639922"}else if(i===run.idx&&run.status!=="done"){cls="next";col="#D85A30"}}
+    ll.push([p.lat,p.lon]);
+    L.circle([p.lat,p.lon],{radius:p.r,color:col,weight:1,fillOpacity:.15}).addTo(layerR);
+    L.marker([p.lat,p.lon],{icon:pin(i+1,cls),interactive:false}).addTo(layerR);
+  });
+  if(ll.length>1)L.polyline(ll,{color:"#378ADD",weight:3,dashArray:"7 5"}).addTo(layerR);
+  if(fit&&ll.length)mapR.fitBounds(L.latLngBounds(ll),{padding:[30,30],maxZoom:17});
+}
+function updateMe(f){
+  if(!mapR||!window.L)return;
+  var ll=[f.lat,f.lon];
+  if(!meMarker){meMarker=L.marker(ll,{icon:L.divIcon({className:"",html:"<div class=\"me\"></div>",iconSize:[18,18],iconAnchor:[9,9]}),interactive:false,zIndexOffset:1000}).addTo(mapR)}
+  else meMarker.setLatLng(ll);
+  var st=runStatus();
+  if(st==="armed"||st==="running"){
+    if(!zoomedR){mapR.setView(ll,16);zoomedR=true}
+    else if(follow&&S.tab==="course")mapR.panTo(ll,{animate:true,duration:.5});
+  }
+}
+
+/* ---------- Itinéraire ---------- */
+function setPending(lat,lng){
+  if(isLocked())return;
+  pending={lat:lat,lng:lng};
+  if(mapE&&window.L){
+    if(pendMarker)mapE.removeLayer(pendMarker);
+    pendMarker=L.marker([lat,lng],{draggable:true,icon:pin("+","pend")}).addTo(mapE);
+    pendMarker.on("dragend",function(){var ll=pendMarker.getLatLng();pending={lat:ll.lat,lng:ll.lng}});
+    mapE.panTo([lat,lng]);
+  }
+  $("pendBox").hidden=false;
+  $("pname").value="Point "+(S.points.length+1);
+  $("pradius").value=S.radius;
+}
+function clearPending(){
+  pending=null;$("pendBox").hidden=true;
+  if(pendMarker&&mapE){mapE.removeLayer(pendMarker)}pendMarker=null;
+}
+function afterEdit(){
+  if(S.run&&S.run.status==="done")S.run=null;
+  recapOpen=false;save();renderAll();
+}
+function renderEdit(){
+  var locked=isLocked(),L2=$("plist");L2.innerHTML="";
+  $("pempty").hidden=S.points.length>0;
+  $("mapHint").textContent=locked?"Course en cours : les points ne peuvent pas être modifiés.":"Touchez la carte pour placer un point.";
+  S.points.forEach(function(p,i){
+    var d=document.createElement("div");d.className="row";
+    var n=document.createElement("div");n.className="pin base";n.textContent=i+1;n.style.flex="none";n.style.transform="none";
+    var info=document.createElement("div");info.className="info";
+    info.innerHTML="<div class=\"nm\"></div><div class=\"mut\">rayon "+p.r+" m</div>";info.firstChild.textContent=p.name;
+    d.appendChild(n);d.appendChild(info);
+    [["↑",-1],["↓",1]].forEach(function(a){
+      var b=mkBtn(a[0],"sec ib",function(){S.points.splice(i+a[1],0,S.points.splice(i,1)[0]);afterEdit()});
+      b.disabled=locked||(i+a[1]<0||i+a[1]>=S.points.length);d.appendChild(b);
     });
-  }
-  $("saveRoute").onclick=function(){
-    if(!S.points.length){$("status").textContent="Aucun point à enregistrer.";return}
-    var n=$("routeName").value.trim()||("Parcours "+(S.routes.length+1));
-    var pts=JSON.parse(JSON.stringify(S.points)),found=-1;
-    S.routes.forEach(function(r,i){if(r.name===n)found=i});
-    var old=found>=0?S.routes[found]:null;
-    var keep=(old&&sigOf(old.points)===sigOf(pts))?(old.history||[]):[];
-    if(found>=0)S.routes[found]={name:n,points:pts,history:keep};else S.routes.push({name:n,points:pts,history:[]});
-    $("routeName").value="";save();render();
-    $("status").textContent="Parcours « "+n+" » enregistré.";
-  };
+    var x=mkBtn("✕","sec ib",function(){S.points.splice(i,1);afterEdit()});x.disabled=locked;d.appendChild(x);
+    L2.appendChild(d);
+  });
+  renderRoutes();renderEditMap();
+}
+function renderRoutes(){
+  var R=$("routes");R.innerHTML="";$("noroutes").hidden=S.routes.length>0;
+  var busy=isLocked();
+  S.routes.forEach(function(r,i){
+    var d=document.createElement("div");d.className="row";
+    var info=document.createElement("div");info.className="info";
+    info.innerHTML="<div class=\"nm\"></div><div class=\"mut\">"+r.points.length+" points · "+(r.history||[]).length+" course(s)</div>";info.firstChild.textContent=r.name;
+    var b=mkBtn("Charger","small",function(){
+      S.points=clone(r.points);S.run=null;recapOpen=false;S.histRoute=r.name;fittedE=false;clearPending();
+      save();renderAll();if(S.tab==="itin")fitE();
+      $("status").textContent="Parcours « "+r.name+" » chargé.";
+    });
+    b.disabled=busy;
+    var x=mkBtn("✕","sec small");twoStep(x,"Supprimer ?",function(){S.routes.splice(i,1);save();renderAll()});
+    d.appendChild(info);d.appendChild(b);d.appendChild(x);R.appendChild(d);
+  });
+}
 
-  load();
-  if(S.run&&!S.run.done){startWatch();$("status").textContent="Course en cours…"}
-  render();
+/* ---------- Course : affichage ---------- */
+function renderCourse(){
+  var run=S.run,st=runStatus(),P=S.points;
+  var nm=routeNameForPoints();
+  $("routeLbl").textContent=P.length?((nm||"Parcours non enregistré")+" · "+P.length+" point"+(P.length>1?"s":"")):"Aucun point : ajoutez-en dans l’onglet Itinéraire";
+  var h="<div class=\"sp hd\"><span></span><span>Point</span><span class=\"r\">Entre points</span><span class=\"r\">Vitesse</span></div>";
+  P.forEach(function(p,i){
+    var cls="p0",t1="—",t2="—",extra="",idA="",idB="",idC="";
+    if(run&&i<run.idx&&run.times[i]!=null){
+      cls="done";
+      if(i>0){var dt=run.times[i]-run.times[i-1];t1="+"+fmt(dt);t2=kmh((run.cum[i]-run.cum[i-1])/(dt/1000))}else t1=fmt(0);
+    }else if(run&&i===run.idx&&st!=="done"){
+      cls="next";extra="<span class=\"mut\" id=\"nd\"></span>";
+      if(st==="running"&&i>0){idA=" id=\"lt\"";idB=" id=\"lv\"";t1="";t2=""}
+    }
+    h+="<div class=\"sp\"><span class=\"n "+cls+"\">"+(i+1)+"</span><span>"+esc(p.name)+extra+"</span><span class=\"r\""+idA+">"+t1+"</span><span class=\"r\""+idB+idC+">"+t2+"</span></div>";
+  });
+  $("splits").innerHTML=P.length?h:"<div class=\"mut\">Ajoutez des points dans l’onglet Itinéraire.</div>";
+  var A=$("actions");A.innerHTML="";
+  if(st==="idle")A.appendChild(mkBtn("Démarrer",null,arm));
+  else if(st==="armed"||st==="running"){
+    var b=mkBtn("Arrêter","danger");twoStep(b,"Confirmer l’arrêt",abortRun);A.appendChild(b);
+    A.appendChild(mkBtn("Valider le prochain point à la main","sec small",manualPass));
+  }else{
+    A.appendChild(mkBtn("Voir le récap",null,function(){recapOpen=true;renderRecap()}));
+    A.appendChild(mkBtn("Nouvelle course","sec",resetRun));
+  }
+  renderRunMap(false);
+}
+function updateLive(){
+  var run=S.run,st=runStatus(),now=Date.now(),el=0,mv=0;
+  if(st==="running"){el=now-run.start;mv=run.moveMs}
+  else if(st==="done"){el=run.end-run.start;mv=run.moveMs}
+  mv=Math.min(mv,el);
+  $("clock").textContent=fmt(el);
+  $("clock").style.opacity=(st==="armed")?".4":"1";
+  if(st==="running"||st==="done"){
+    $("sub1").textContent="En déplacement "+fmt(mv)+" · Arrêts "+fmt(el-mv);
+    $("sub2").textContent=km(run.dist)+" · moyenne "+kmh(run.dist/(el/1000));
+  }else{
+    $("sub1").textContent=st==="armed"?"En attente du passage au premier point":"";
+    $("sub2").textContent="";
+  }
+  if(st==="running"&&run.idx>0&&$("lt")){
+    var ts=now-(run.start+run.times[run.idx-1]);
+    $("lt").textContent=fmt(ts);
+    $("lv").textContent=ts>5000?kmh((run.dist-run.cum[run.idx-1])/(ts/1000)):"—";
+  }
+  var nd=$("nd");
+  if(nd&&lastFix&&run&&S.points[run.idx]){var q=S.points[run.idx];nd.textContent=" · "+distTxt(haversine(lastFix.lat,lastFix.lon,q.lat,q.lon))}
+}
+
+/* ---------- Récap, historique ---------- */
+function splitsTable(P,e){
+  var h="<div class=\"sp hd\"><span style=\"grid-column:1/3\">Entre points</span><span class=\"r\">Temps</span><span class=\"r\">Vitesse</span></div>";
+  for(var i=1;i<P.length&&i<e.passes.length;i++){
+    var dt=e.passes[i]-e.passes[i-1];
+    var dd=(e.cum&&e.cum[i]!=null&&e.cum[i-1]!=null)?e.cum[i]-e.cum[i-1]:null;
+    h+="<div class=\"sp\"><span class=\"n done\">"+(i+1)+"</span><span>"+esc(P[i].name)+(dd!=null?"<span class=\"mut\"> · "+km(dd)+"</span>":"")+"</span><span class=\"r\">"+fmt(dt)+"</span><span class=\"r\">"+(dd!=null?kmh(dd/(dt/1000)):"—")+"</span></div>";
+  }
+  return h;
+}
+function statsHTML(e){
+  var has=e.dist!=null;
+  return "<div class=\"stats\">"
+   +"<div class=\"stat\"><b>"+(has?kmh(e.dist/(e.total/1000)):"—")+"</b><span>Vitesse moyenne</span></div>"
+   +"<div class=\"stat\"><b>"+(has?km(e.dist):"—")+"</b><span>Distance</span></div>"
+   +"<div class=\"stat\"><b>"+fmt(e.moving)+"</b><span>En déplacement"+(has?" · "+kmh(e.dist/(e.moving/1000)):"")+"</span></div>"
+   +"<div class=\"stat\"><b>"+fmt(e.total-e.moving)+"</b><span>Arrêts</span></div></div>";
+}
+function renderRecap(){
+  var ov=$("recap"),run=S.run;
+  if(!recapOpen||!run||run.status!=="done"||!run.entry){ov.hidden=true;return}
+  var e=run.entry,nm=routeNameForPoints()||run.rec||"Parcours non enregistré";
+  var h="<div class=\"rhead\"><b>Parcours terminé</b><button class=\"sec small\" id=\"rclose\">Fermer</button></div>"
+   +"<div class=\"mut\">"+esc(nm)+" · "+fmtDate(e.date)+"</div>"
+   +"<div class=\"big\" style=\"font-size:46px;margin:6px 0\">"+fmt(e.total)+"</div>"
+   +statsHTML(e)+splitsTable(S.points,e);
+  if(run.rec)h+="<div class=\"mut good\" style=\"margin-top:10px\">✓ Ajouté à l’historique de « "+esc(run.rec)+" »</div>";
+  else h+="<div class=\"gap\" style=\"margin-top:12px\"><div class=\"mut\">Ce parcours n’est pas enregistré. Donnez-lui un nom pour garder cette course dans l’historique.</div><input id=\"rname\" placeholder=\"Nom du parcours\" autocomplete=\"off\"><button id=\"rsave\">Enregistrer et ajouter à l’historique</button></div>";
+  h+="<button style=\"width:100%;margin-top:12px\" id=\"rclose2\">Fermer</button>";
+  $("recapBody").innerHTML=h;ov.hidden=false;
+  $("rclose").onclick=$("rclose2").onclick=function(){recapOpen=false;renderRecap()};
+  if($("rsave"))$("rsave").onclick=function(){
+    var n=$("rname").value.trim();if(!n)return;
+    var r=routeByName(n),pts=clone(S.points);
+    if(r&&sigOf(r.points)!==sigOf(pts)){$("rname").value="";$("rname").placeholder="Ce nom existe déjà pour un autre tracé";return}
+    if(!r){r={name:n,points:pts,history:[]};S.routes.push(r)}
+    (r.history=r.history||[]).push(clone(run.entry));run.rec=n;S.histRoute=n;save();renderAll();
+  };
+}
+var openHist=-1;
+function renderHist(){
+  var sel=$("histSel");sel.innerHTML="";
+  if(!S.routes.length){
+    sel.hidden=true;$("histList").innerHTML="";
+    $("histSum").textContent="Aucun parcours enregistré. Enregistrez un parcours dans l’onglet Itinéraire, puis faites une course : elle apparaîtra ici.";return;
+  }
+  sel.hidden=false;
+  S.routes.forEach(function(r){var o=document.createElement("option");o.value=r.name;o.textContent=r.name+" ("+(r.history||[]).length+")";sel.appendChild(o)});
+  if(!routeByName(S.histRoute))S.histRoute=S.routes[0].name;
+  sel.value=S.histRoute;
+  var r=routeByName(S.histRoute),H=r.history||[],L2=$("histList");L2.innerHTML="";
+  if(!H.length){$("histSum").textContent="Aucune course pour ce parcours.";return}
+  var best=Math.min.apply(null,H.map(function(x){return x.total}));
+  $("histSum").textContent=H.length+" course"+(H.length>1?"s":"")+" · meilleur temps "+fmt(best);
+  for(var k=H.length-1;k>=0;k--){(function(k){
+    var e=H[k],d=document.createElement("div");d.className="he";
+    var has=e.dist!=null;
+    var top=document.createElement("div");top.className="top";
+    top.innerHTML="<div class=\"info\" style=\"flex:1;min-width:0\"><div><b>"+fmt(e.total)+"</b>"+(e.total===best?" 🏆":"")+" <span class=\"mut\">"+fmtDate(e.date)+"</span></div>"
+      +"<div class=\"mut\">"+(has?km(e.dist)+" · "+kmh(e.dist/(e.total/1000))+" · ":"")+"déplacement "+fmt(e.moving)+"</div></div><span class=\"mut\">"+(openHist===k?"▲":"▼")+"</span>";
+    top.onclick=function(){openHist=(openHist===k)?-1:k;renderHist()};
+    d.appendChild(top);
+    if(openHist===k){
+      var body=document.createElement("div");body.style.marginTop="8px";
+      body.innerHTML=statsHTML(e)+splitsTable(r.points,e);
+      var del=mkBtn("Supprimer cette course","sec small");del.style.marginTop="10px";
+      twoStep(del,"Confirmer la suppression",function(){H.splice(k,1);openHist=-1;save();renderHist();renderEdit()});
+      body.appendChild(del);d.appendChild(body);
+    }
+    L2.appendChild(d);
+  })(k)}
+}
+
+function renderAll(){renderCourse();renderEdit();renderHist();renderRecap();updateLive()}
+
+function showTab(t){
+  S.tab=t;
+  ["course","itin","hist"].forEach(function(k){$("tab-"+k).hidden=(k!==t)});
+  document.querySelectorAll("#tabs button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t)});
+  save();
+  if(t==="itin"){initMapE();setTimeout(function(){if(mapE){mapE.invalidateSize();if(!fittedE){fitE();fittedE=true}}},60)}
+  if(t==="course"){initMapR();setTimeout(function(){if(mapR){mapR.invalidateSize();renderRunMap(true)}},60)}
+  if(t==="hist")renderHist();
+  try{window.scrollTo(0,0)}catch(e){}
+}
+
+/* ---------- Événements ---------- */
+document.querySelectorAll("#tabs button").forEach(function(b){b.onclick=function(){showTab(b.dataset.tab)}});
+$("voice").onchange=function(){S.voice=this.checked;save()};
+$("fitR").onclick=function(){renderRunMap(true)};
+$("followBtn").onclick=function(){
+  follow=!follow;$("followBtn").textContent="Suivre ma position : "+(follow?"oui":"non");
+  if(follow&&meMarker&&mapR)mapR.panTo(meMarker.getLatLng());
+};
+$("fitE").onclick=fitE;
+$("hereE").onclick=function(){
+  if(isLocked())return;
+  $("mapHint").textContent="Recherche de votre position…";
+  geoOnce(function(p){
+    var c=p.coords;setPending(c.latitude,c.longitude);
+    if(mapE)mapE.setView([c.latitude,c.longitude],17);
+    $("mapHint").textContent="Touchez la carte pour placer un point.";
+  },function(e){$("mapHint").textContent="Touchez la carte pour placer un point.";onErr(e)});
+};
+$("pcancel").onclick=clearPending;
+$("padd").onclick=function(){
+  if(!pending||isLocked())return;
+  var r=parseInt($("pradius").value,10);if(!(r>=5&&r<=500))r=S.radius;
+  S.radius=r;
+  S.points.push({name:$("pname").value.trim()||("Point "+(S.points.length+1)),lat:pending.lat,lon:pending.lng,r:r});
+  clearPending();afterEdit();
+};
+$("addCoords").onclick=function(){
+  var m=$("coords").value.match(/(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)/);
+  if(!m)return;
+  var la=parseFloat(m[1].replace(",",".")),lo=parseFloat(m[2].replace(",","."));
+  if(isNaN(la)||isNaN(lo)||Math.abs(la)>90||Math.abs(lo)>180)return;
+  setPending(la,lo);if(mapE)mapE.setView([la,lo],16);$("coords").value="";
+};
+$("saveRoute").onclick=function(){
+  if(!S.points.length||isLocked())return;
+  var n=$("rname2").value.trim()||("Parcours "+(S.routes.length+1)),pts=clone(S.points),old=routeByName(n);
+  var keep=(old&&sigOf(old.points)===sigOf(pts))?(old.history||[]):[];
+  if(old){old.points=pts;old.history=keep}else S.routes.push({name:n,points:pts,history:[]});
+  $("rname2").value="";S.histRoute=n;save();renderAll();
+};
+$("histSel").onchange=function(){S.histRoute=this.value;openHist=-1;save();renderHist()};
+$("expBtn").onclick=function(){
+  var json=JSON.stringify({app:"checkpoints",version:VERSION,routes:S.routes});
+  $("dataBox").value=json;$("dataBox").select();
+  var done=function(){$("dataMsg").textContent="Données copiées. Collez-les dans un message ou une note pour les garder."};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(json).then(done,function(){$("dataMsg").textContent="Copie automatique impossible : le texte est sélectionné, copiez-le à la main."});
+  else $("dataMsg").textContent="Le texte est sélectionné : copiez-le à la main.";
+};
+$("impBtn").onclick=function(){
+  try{
+    var o=JSON.parse($("dataBox").value);
+    if(!o||!o.routes||!o.routes.length)throw 0;
+    o.routes.forEach(function(r){
+      if(!r.name||!r.points)return;
+      var old=routeByName(r.name);
+      if(old){old.points=r.points;old.history=r.history||[]}else S.routes.push({name:r.name,points:r.points,history:r.history||[]});
+    });
+    save();renderAll();$("dataMsg").textContent="Import réussi : "+o.routes.length+" parcours.";$("dataBox").value="";
+  }catch(e){$("dataMsg").textContent="Import impossible : données non reconnues."}
+};
+
+/* ---------- Démarrage ---------- */
+load();
+$("voice").checked=S.voice;
+$("ver").textContent="Version "+VERSION;
+if(!window.L)$("status").textContent="Carte indisponible (fichier manquant).";
+renderAll();showTab(S.tab);
+setInterval(updateLive,250);
+if(isLocked())startWatch();
+window.__cp={onFix:onFix,S:S,arm:arm,manualPass:manualPass,checkPass:checkPass};
 })();
 </script>
 </body>
